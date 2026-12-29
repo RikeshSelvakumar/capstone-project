@@ -1,4 +1,2 @@
 streamlit
 pytest
-datetime
-sqlite3
