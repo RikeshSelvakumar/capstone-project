@@ -5,7 +5,13 @@ import streamlit as st
 
 from Data.categories import INCOME_CATEGORIES, EXPENSE_CATEGORIES
 from Functions.checks import check_amount, check_category, check_date, check_description
-from Functions.database_handler import add, create_table, get_all
+from Functions.database_handler import add, create_table, get_all, add_many
+from Importers.natwest import read_natwest
+from Functions.import_statement import prepare_import
+# TODO: Right now the transactions aren't implemented as categories they are all being assigned as uncategorised
+ACCOUNTS = {
+    "Natwest debit": {"bank": "Natwest", "reader": read_natwest},
+}
 st.title("Personal Finance Tracker")
 
 create_table()
@@ -52,7 +58,34 @@ if submitted:
         })
         st.rerun()
         
-
+# Import statement
+with st.expander("Import statement"):
+    account = st.selectbox("Account", ACCOUNTS)
+    file = st.file_uploader("Attach your statement", type="csv")
+    if file is not None:
+        file.seek(0)
+        reader = ACCOUNTS[account]["reader"]
+        imported, error = reader(file)
+        if error:
+            st.error(error)
+        else:
+            st.write(f"Read {len(imported)} transactions")
+            prepared = prepare_import(imported, account, ACCOUNTS[account]["bank"])
+            saved_keys = {transaction["import_key"] for transaction in get_all()}
+            new = [transaction for transaction in prepared if transaction["import_key"] not in saved_keys]
+            st.write(f"{len(new)} new, {len(prepared) - len(new)} already in the tracker")
+            if new:
+                preview = []
+                for transaction in new:
+                    sign = "-" if transaction["transaction_type"] == "-" else ""
+                    preview.append({
+                        "Date": transaction["date"],
+                        "Description": transaction["description"],
+                        "Amount": f"{sign}£{transaction["amount_pence"]/100:,.2f}",
+                    })
+                st.dataframe(preview, hide_index=True)
+                if st.button("Add to my tracker"):
+                    add_many(new)
 transactions = get_all()
 
 if not transactions:
@@ -66,6 +99,6 @@ else:
             "Amount": f"£{transaction["amount_pence"] / 100:,.2f}",
             "Type": f"{"Income" if transaction["transaction_type"] == "+" else "Expense"}",
             "Category": transaction["category"],
-            "Account": transaction["account"]
+            "Account": transaction["account"],
         })
     st.dataframe(rows, hide_index=True)
