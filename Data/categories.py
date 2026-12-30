@@ -7,6 +7,8 @@ INCOME_CATEGORIES = [
     "Interest",
     "Benefits",
     "Other",
+    "Uncategorised",
+    "Transfer",
 ]
 EXPENSE_CATEGORIES = [
     "Rent",
@@ -21,4 +23,6 @@ EXPENSE_CATEGORIES = [
     "Education",
     "Savings",
     "Other",
+    "Uncategorised",
+    "Transfer",
 ]
