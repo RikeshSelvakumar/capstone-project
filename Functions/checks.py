@@ -38,3 +38,15 @@ def check_category(transaction_type, entered):
     if entered not in categories:
         return None, "Choose a category from the list"
     return entered, None
+
+def check_inputs(transaction_type, category, amount, description, entered_date):
+    clean_category, category_error = check_category(transaction_type, category)
+    clean_amount, amount_error = check_amount(amount)
+    clean_description, description_error = check_description(description)
+    clean_date, date_error = check_date(entered_date)
+    error_list = [description_error, amount_error, category_error, date_error]
+    errors = []
+    for error in error_list:
+        if error:
+            errors.append(error)
+    return errors, clean_category,clean_amount,clean_description,clean_date

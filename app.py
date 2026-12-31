@@ -4,8 +4,8 @@ from datetime import date
 import streamlit as st
 
 from Data.categories import INCOME_CATEGORIES, EXPENSE_CATEGORIES
-from Functions.checks import check_amount, check_category, check_date, check_description
-from Functions.database_handler import add, create_table, get_all, add_many
+from Functions.checks import check_inputs
+from Functions.database_handler import add, create_table, get_all, add_many, update, delete
 from Importers.natwest import read_natwest
 from Functions.import_statement import prepare_import
 # TODO: Right now the transactions aren't implemented as categories they are all being assigned as uncategorised
@@ -33,15 +33,9 @@ with st.form("add_transaction"):
     submitted = st.form_submit_button("Add transaction")
 # Button functionality
 if submitted:
-    clean_category, category_error = check_category(transaction_type, category)
-    clean_amount, amount_error = check_amount(amount)
-    clean_description, description_error = check_description(description)
-    clean_date, date_error = check_date(entered_date)
-    error_list = [description_error, amount_error, category_error, date_error]
-    errors = []
-    for error in error_list:
-        if error:
-            errors.append(error)
+    errors, clean_category,clean_amount, clean_description, clean_date = check_inputs(
+        transaction_type,category,amount,description,entered_date
+    )
     if errors:
         for error in errors:
             st.error(error)
@@ -86,6 +80,7 @@ with st.expander("Import statement"):
                 st.dataframe(preview, hide_index=True)
                 if st.button("Add to my tracker"):
                     add_many(new)
+                    st.rerun()
 transactions = get_all()
 
 if not transactions:
@@ -101,4 +96,55 @@ else:
             "Category": transaction["category"],
             "Account": transaction["account"],
         })
-    st.dataframe(rows, hide_index=True)
+    event = st.dataframe(
+        rows,
+        hide_index=True,
+        on_select="rerun",
+        selection_mode="single-row",
+    )
+    selected = event.selection.rows
+    if selected:
+        chosen = transactions[selected[0]]
+        st.write(chosen["description"])
+
+        if chosen["transaction_type"] == "+":
+            edit_categories = INCOME_CATEGORIES
+        else:
+            edit_categories = EXPENSE_CATEGORIES
+        with st.form(f"edit_{chosen['id']}"):
+            new_description = st.text_input("Description", value=chosen["description"])
+            new_amount = st.text_input("Amount (£)", value=f"{chosen['amount_pence']/100:.2f}")
+            new_category = st.selectbox(
+                "Category",
+                edit_categories,
+                index = edit_categories.index(chosen["category"]),
+            )
+            new_date = st.date_input(
+                "Date",
+                value=date.fromisoformat(chosen["date"]),
+                format="DD/MM/YYYY",
+            )
+            save = st.form_submit_button("Save changes")
+        if save:
+            errors, clean_category,clean_amount, clean_description, clean_date = check_inputs(
+                    chosen["transaction_type"],new_category,new_amount,new_description,new_date
+                )
+            if errors:
+                for error in errors:
+                    st.error(error)
+            else:
+                update({
+                    **chosen,
+                    "description": clean_description,
+                    "amount_pence": clean_amount,
+                    "category": clean_category,
+                    "date": clean_date,
+                })
+                st.rerun()
+        confirm = st.checkbox("Yes delete this transaction", 
+                                key=f"confirm_{chosen['id']}"
+                            )
+        if st.button("Delete", disabled=not confirm):
+            delete(chosen["id"])
+            st.rerun()
+        
