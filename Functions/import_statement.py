@@ -1,5 +1,6 @@
 import uuid
-def prepare_import(imported, account, bank):
+from Functions.categories import suggest_category
+def prepare_import(imported, account, bank, learned=None):
     seen = {}
     prepared = []
     for transaction in imported:
@@ -14,7 +15,7 @@ def prepare_import(imported, account, bank):
         prepared.append({
             **transaction,
             "id": str(uuid.uuid4()),
-            "category": "Uncategorised",
+            "category": suggest_category(transaction["transaction_type"], transaction["description"],learned),
             "bank": bank,
             "account": account,
             "import_key": f"{base}|{seen[base]}",

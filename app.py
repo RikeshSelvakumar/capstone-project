@@ -4,6 +4,7 @@ from datetime import date
 import streamlit as st
 
 from Data.categories import INCOME_CATEGORIES, EXPENSE_CATEGORIES
+from Functions.categories import suggest_category, learn_categories
 from Functions.checks import check_inputs
 from Functions.database_handler import add, create_table, get_all, add_many, update, delete
 from Importers.natwest import read_natwest
@@ -64,7 +65,7 @@ with st.expander("Import statement"):
             st.error(error)
         else:
             st.write(f"Read {len(imported)} transactions")
-            prepared = prepare_import(imported, account, ACCOUNTS[account]["bank"])
+            prepared = prepare_import(imported, account, ACCOUNTS[account]["bank"],learn_categories(get_all()))
             saved_keys = {transaction["import_key"] for transaction in get_all()}
             new = [transaction for transaction in prepared if transaction["import_key"] not in saved_keys]
             st.write(f"{len(new)} new, {len(prepared) - len(new)} already in the tracker")
@@ -96,6 +97,17 @@ else:
             "Category": transaction["category"],
             "Account": transaction["account"],
         })
+    if st.button("Suggest categories"):
+        learned = learn_categories(transactions)
+        for transaction in transactions:
+            if transaction["category"] == "Uncategorised":
+                suggestion = suggest_category(transaction["transaction_type"],transaction["description"], learned)
+                update({
+                    **transaction,
+                    "category": suggestion,
+                })
+        st.rerun()
+
     event = st.dataframe(
         rows,
         hide_index=True,
@@ -106,7 +118,6 @@ else:
     if selected:
         chosen = transactions[selected[0]]
         st.write(chosen["description"])
-
         if chosen["transaction_type"] == "+":
             edit_categories = INCOME_CATEGORIES
         else:
