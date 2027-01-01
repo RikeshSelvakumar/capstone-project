@@ -9,52 +9,12 @@ from Functions.checks import check_inputs
 from Functions.database_handler import add, create_table, get_all, add_many, update, delete
 from Importers.natwest import read_natwest
 from Functions.import_statement import prepare_import
-# TODO: Right now the transactions aren't implemented as categories they are all being assigned as uncategorised
 ACCOUNTS = {
     "Natwest debit": {"bank": "Natwest", "reader": read_natwest},
 }
-st.title("Personal Finance Tracker")
-
-create_table()
-# Form
-st.subheader("Add a transaction")
-choice = st.radio("Type", ["Expense", "Income"], horizontal=True)
-if choice == "Income":
-    transaction_type = "+"
-    categories = INCOME_CATEGORIES
-else:
-    transaction_type = "-"
-    categories = EXPENSE_CATEGORIES
-
-with st.form("add_transaction"):
-    description = st.text_input("Description")
-    amount = st.text_input("Amount (£)")
-    category = st.selectbox("Category", categories)
-    entered_date = st.date_input("Date", value=date.today(), format="DD/MM/YYYY")
-    submitted = st.form_submit_button("Add transaction")
-# Button functionality
-if submitted:
-    errors, clean_category,clean_amount, clean_description, clean_date = check_inputs(
-        transaction_type,category,amount,description,entered_date
-    )
-    if errors:
-        for error in errors:
-            st.error(error)
-    else:
-        add({
-            "id": str(uuid.uuid4()),
-            "description": clean_description,
-            "amount_pence": clean_amount,
-            "transaction_type": transaction_type,
-            "category": clean_category,
-            "date": clean_date,
-            "bank": "Manual",
-            "account": "Manual",
-        })
-        st.rerun()
-        
-# Import statement
-with st.expander("Import statement"):
+@st.dialog("Import statement")
+def import_dialog():
+    # Import statement
     account = st.selectbox("Account", ACCOUNTS)
     file = st.file_uploader("Attach your statement", type="csv")
     if file is not None:
@@ -82,6 +42,53 @@ with st.expander("Import statement"):
                 if st.button("Add to my tracker"):
                     add_many(new)
                     st.rerun()
+
+@st.dialog("Add transaction")
+def add_dialog():
+    choice = st.radio("Type", ["Expense", "Income"], horizontal=True)
+    if choice == "Income":
+        transaction_type = "+"
+        categories = INCOME_CATEGORIES
+    else:
+        transaction_type = "-"
+        categories = EXPENSE_CATEGORIES
+
+    with st.form("add_transaction"):
+        description = st.text_input("Description")
+        amount = st.text_input("Amount (£)")
+        category = st.selectbox("Category", categories)
+        entered_date = st.date_input("Date", value=date.today(), format="DD/MM/YYYY")
+        submitted = st.form_submit_button("Add transaction")
+    # Button functionality
+    if submitted:
+        errors, clean_category,clean_amount, clean_description, clean_date = check_inputs(
+            transaction_type,category,amount,description,entered_date
+        )
+        if errors:
+            for error in errors:
+                st.error(error)
+        else:
+            add({
+                "id": str(uuid.uuid4()),
+                "description": clean_description,
+                "amount_pence": clean_amount,
+                "transaction_type": transaction_type,
+                "category": clean_category,
+                "date": clean_date,
+                "bank": "Manual",
+                "account": "Manual",
+            })
+            st.rerun()
+st.title("Personal Finance Tracker")
+
+create_table()
+
+with st.container(horizontal=True, horizontal_alignment="right"):
+    if st.button("Add transaction"):
+        add_dialog()
+    if st.button("Import statement"):
+        import_dialog()
+
 transactions = get_all()
 
 if not transactions:
