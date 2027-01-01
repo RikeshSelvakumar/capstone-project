@@ -31,5 +31,3 @@ def suggest_category(transaction_type, description, learned = None):
         if keyword in description.upper() and category in categories:
             return category
     return "Uncategorised"
-if __name__ == "__main__":
-    suggest_category("-", "Mystery")
